@@ -13,11 +13,13 @@ const hardwareMap = {
         4880: { slot: 1, name: "Board A", ports: ["D1", "D2", "D3", "D4"] },
         4896: { slot: 2, name: "Board B", ports: ["D1", "D2", "D3", "D4", "D5"] },
         8448: { slot: 3, name: "Board C", ports: ["IO2", "D4"] },
+        9000: { slot: 4, name: "Board D", ports: [] },
     },
     families: [
         { names: { 1: "RelayPortHW1", 2: "RelayPortHW2", 3: "RelayPortHW3" } },
-        { names: { 1: "c~PortHW1", 2: "c~PortHW2", 3: "c~PortHW3" } },
+        { names: { 1: "c~PortHW1", 2: "c~PortHW2", 3: "c~PortHW3", 4: "c~PortHW4" } },
     ],
+    fillers: [97],
     filters: [
         { carrier: "^RelayCount$", slots: { 8448: 0 }, values: { 0: [0, 1] } },
         { carrier: "^c~Effect$", slots: { 8448: 0 }, values: { 0: [0, 1, 2] } },
@@ -132,6 +134,18 @@ describe("uctHardwareAdapt: ports", () => {
         cts.uctCopyModuleChannel(device, "HWM", 1, 2);
         expect(value("HWM_c2PortHW2")).toBe(15);
         expect(value("HWM_c2PortHW1")).toBe(3);
+    });
+    it("takes the filler of a board without ports as no port", () => {
+        select(4880);
+        const msg = importLine(1, "#hw=0x2328§c~PortHW4=97");
+        expect(value("HWM_c1PortHW1")).toBe(15);
+        expect(msg).toBe("HWM/1 Import [OK]\n\n[INFO] Quelle: Board D -> Ziel: Board A\n[INFO] c~PortHW1: Board D hat keinen Port gewählt, Board A auch nicht");
+    });
+    it("keeps a manual value of a board without ports with a warning", () => {
+        select(4880);
+        const msg = importLine(1, "#hw=0x2328§c~PortHW4=10");
+        expect(value("HWM_c1PortHW1")).toBe(10);
+        expect(msg).toContain("[WARN] c~PortHW4 -> c~PortHW1 = 10: kein Port der Liste");
     });
     it("warns when several slots are given without #hw line", () => {
         select(8448);

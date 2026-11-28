@@ -728,6 +728,7 @@ function uctParamResetNothing(input, output, context) {
  *   select:   full name of the board selection parameter,
  *   boards:   { <HW-ID>: { slot, name, ports: [label of port value 0, 1, ...] } },
  *   families: [ { names: { <slot>: <parameter name of this board> } } ]          (port selection per board),
+ *   fillers:  [values of a board without ports that mean "no port"],
  *   filters:  [ { carrier: <RegExp source of the carrier names>, slots: { <HW-ID>: <slot of the short list> },
  *                 values: { <slot>: [values of the short list] } } ],
  *   fixes:    [ { ref: <RegExp source of the ParameterRef id>, values: { <HW-ID>: <fixed value> } } ]
@@ -901,6 +902,12 @@ function uctHardwarePorts(params, newValues, selected, sourceHwId, result) {
             continue;
         }
         var value = parseInt(newValues[uctHardwareIndex(params, names[sourceSlot])], 10);
+        if (uctHardwareContains(uctHardware.fillers || [], value)) {
+            // filler of a board without ports: no port, and not valid on a board with ports
+            result.lines.push("[INFO] " + targetName + ": " + uctHardwareBoardName(sourceBoard) + " hat keinen Port gewählt, " + uctHardwareBoardName(selected.board) + " auch nicht");
+            uctHardwareSetAll(params, newValues, targetName, params.defaults[targetIndex]);
+            continue;
+        }
         var ports = (sourceBoard && sourceBoard.ports) ? sourceBoard.ports : [];
         var label = (value >= 0 && value < ports.length) ? ports[value] : null;
         var targetValue = value; // a value outside the port list (e.g. manual GPIO) means the same on every board
