@@ -1,7 +1,7 @@
 
 var uctVersionInformation = [0xAF42, 0x23];
 
-var uctModuleOrder = ["UCTD", "NVEM", "TXS", "CHN", "MRP", "MGR"];
+var uctModuleOrder = ["UCTD", "NVEM", "TXS", "CHN", "MRP", "MGR", "HWM"];
 var uctChannelParams = {
     // UCT Demo
     "UCTD": {
@@ -64,6 +64,19 @@ var uctChannelParams = {
             "defaults": [""],
         },
     },    
+    // board dependent parameters (hardware map, see ConfigTransfer.hardware.test.js)
+    "HWM": {
+        "version": 0x01,
+        "channels": 2,
+        "share":{
+            "names": ["HardwareSelect", "RelayPortHW1", "RelayPortHW2", "RelayPortHW3", "RelayCount", "RelayCountF0", "LedFunc", "Limit:1", "Limit:2"],
+            "defaults": [0, 15, 15, 15, 0, 0, 0, 8, 8],
+        },
+        "templ":{
+            "names": ["c~PortHW1", "c~PortHW2", "c~PortHW3", "c~EffectF0:1", "c~EffectF0:2", "c~Effect:1", "c~Effect:2"],
+            "defaults": [15, 15, 15, 0, 0, 0, 0],
+        },
+    },
 };
 
 const Log = {

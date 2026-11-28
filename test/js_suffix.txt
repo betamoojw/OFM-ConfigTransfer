@@ -45,4 +45,9 @@ module.exports = {
     // LOG Patches
     uctSpecialLOG_ExportOutputParamsExtension,
     uctSpecialIgnoreParamValues,
+
+    // board dependent parameters
+    uctHardwareSelected,
+    uctHardwareExportLine,
+    uctHardwareAdapt,
 };
