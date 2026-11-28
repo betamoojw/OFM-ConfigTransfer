@@ -202,6 +202,7 @@ Mit `uctHardware`:
     Ein Wert außerhalb der Port-Liste (z. B. ein manueller GPIO) bleibt, mit Warnung: seine Bedeutung auf dem gewählten Gerät prüft der Import nicht. Quelle ist das Gerät der `#hw`-Zeile, die Werte der anderen Geräte im String
     (Kanalkopie und -tausch exportieren auch ausgeblendete Parameter) gelten als Altwerte; hat das Quellgerät keinen Port, bleibt auch der Port des gewählten Geräts ungewählt.
     Ohne `#hw`-Zeile (oder mit einer HW-ID, die die Applikation nicht kennt) gilt ein Wert für das gewählte Gerät, sonst der einzige angegebene Port, bei mehreren eine Warnung.
+    Gehört der Parameter zu einer weiteren Port-Liste des Geräts (`<Ports list="Name">`, z. B. Eingänge), gelten die Namen dieser Liste statt der Ports.
   * Auswahlliste: der Wert geht in die Liste und in die kürzere Liste des gewählten Geräts; erlaubt diese den Wert nicht, gilt der Standardwert (Warnung).
   * Festgelegte Einstellung: der Wert des gewählten Geräts statt des importierten Werts.
   * Ohne gewähltes Gerät werden Ports nicht übertragen (Warnung).

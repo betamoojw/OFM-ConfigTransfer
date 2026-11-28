@@ -9,6 +9,7 @@
 * Neu: Gerätespezifische Parameter (OGM-HardwareConfig, Objekt `uctHardware`)
   * Export: Zeile `#hw=0x<HW-ID>` des gewählten Geräts
   * Import: Port eines anderen Geräts über den Port-Namen, Auswahllisten über die kürzere Liste des gewählten Geräts, festgelegte Einstellungen mit dem Wert des Geräts; Hinweis für jeden angepassten Wert, Warnung für jeden auf dem Gerät nicht möglichen Wert
+  * Port-Familien einer weiteren Port-Liste (`list`, z. B. Eingänge): Zuordnung über die Namen dieser Liste
   * Ohne `uctHardware` unverändert
 * Quality: Testfälle für gerätespezifische Parameter (`test/ConfigTransfer.hardware.test.js`, Testmodul `HWM`)
 * Dokumentation: Fix Einrückung in Readme 

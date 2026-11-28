@@ -258,3 +258,38 @@ describe("without hardware map", () => {
         expect(msg).toBe("HWM/1 Import [OK]");
     });
 });
+
+describe("uctHardwareAdapt: port list of a family", () => {
+    // family 0 holds an entry of the port list Input: its labels, not the ports, decide (A value 1 = port D2, entry E2)
+    const listMap = Object.assign({}, hardwareMap, {
+        boards: {
+            4880: { slot: 1, name: "Board A", ports: ["D1", "D2", "D3", "D4"], lists: { Input: ["E1", "E2"] } },
+            4896: { slot: 2, name: "Board B", ports: ["D1", "D2", "D3", "D4", "D5"], lists: { Input: ["E3"] } },
+            8448: { slot: 3, name: "Board C", ports: ["IO2", "D4"], lists: { Input: ["X", "E2"] } },
+        },
+        families: [
+            { names: { 1: "RelayPortHW1", 2: "RelayPortHW2", 3: "RelayPortHW3" }, list: "Input" },
+            hardwareMap.families[1],
+        ],
+    });
+    beforeEach(() => {
+        global.uctHardware = listMap;
+    });
+    it("maps the entry by its label in the list", () => {
+        select(8448);
+        const msg = importLine(0, "#hw=0x1310§RelayPortHW1=1");
+        expect(value("HWM_RelayPortHW3")).toBe(1);
+        expect(msg).toContain("[INFO] RelayPortHW1 -> RelayPortHW3 = E2");
+    });
+    it("leaves the entry unselected when the list of the selected board lacks the label", () => {
+        select(4896);
+        const msg = importLine(0, "#hw=0x1310§RelayPortHW1=1");
+        expect(value("HWM_RelayPortHW2")).toBe(15);
+        expect(msg).toContain("[WARN] Port E2 gibt es auf Board B nicht: RelayPortHW2 bitte wählen");
+    });
+    it("keeps the ports for a family without list", () => {
+        select(8448);
+        importLine(1, "#hw=0x1310§c~PortHW1=3");
+        expect(value("HWM_c1PortHW3")).toBe(1);
+    });
+});
