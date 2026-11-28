@@ -28,6 +28,7 @@ Von Cornelius Köpp 2024-2026
   * [Kanalkopie](#kanalkopie)
   * [Kanaltausch](#kanaltausch)
   * [Standardwerte](#standardwerte)
+  * [Gerätespezifische Parameter (OGM-HardwareConfig)](#gerätespezifische-parameter-ogm-hardwareconfig)
 * [Geprüfte OpenKNX-Module](#geprüfte-openknx-module)
   * [LogikModul](#logikmodul)
     * [Patch für Parameteränderung mit LogikModul Version 4.0](#patch-für-parameteränderung-mit-logikmodul-version-40)
@@ -184,6 +185,30 @@ Durch die ETS-Funktion **Standardparameter** werden alle Parameter des Gerätes 
 * Parameter mit Kanal-spezifischen Werten können (bislang) nicht vollständig zurückgesetzt werden
 * Es erfolgt kein (direkter) Schreibzugriff auf Parameter anderer Kanäle oder Module um deren Konfiguration nicht zu verändern. 
   Bei kanalübergreifenden Abhängigkeiten können Nebeneffekte jedoch nicht ausgeschlossen werden. 
+
+
+
+### Gerätespezifische Parameter (OGM-HardwareConfig)
+
+Applikationen mit dem Hardware-Profil von [OGM-HardwareConfig](https://github.com/OpenKNX/OGM-HardwareConfig) haben Parameter, deren Bedeutung vom gewählten Gerät abhängt:
+ein Port-Parameter je Gerät, Auswahllisten mit einer kürzeren Liste je Gerät (`<Filters>`) und Einstellungen, die das Gerät festlegt (`<Fixes>`).
+Der Generator beschreibt sie im Objekt `uctHardware` des erzeugten Scripts. Ohne dieses Objekt arbeiten Export und Import wie bisher.
+
+Mit `uctHardware`:
+
+* Der Export schreibt nach dem Kopf die Zeile `#hw=0x<HW-ID>` des gewählten Geräts (ein Kommentar, ältere Versionen ignorieren ihn).
+* Der Import passt die Werte vor dem Schreiben an das gewählte Gerät an:
+  * Port eines anderen Geräts: der Port mit demselben Namen (z. B. `D4`) auf dem gewählten Gerät; fehlt er, bleibt der Port ungewählt (Warnung).
+    Ein Wert außerhalb der Port-Liste (z. B. ein manueller GPIO) bleibt, mit Warnung: seine Bedeutung auf dem gewählten Gerät prüft der Import nicht. Quelle ist das Gerät der `#hw`-Zeile, die Werte der anderen Geräte im String
+    (Kanalkopie und -tausch exportieren auch ausgeblendete Parameter) gelten als Altwerte; hat das Quellgerät keinen Port, bleibt auch der Port des gewählten Geräts ungewählt.
+    Ohne `#hw`-Zeile (oder mit einer HW-ID, die die Applikation nicht kennt) gilt ein Wert für das gewählte Gerät, sonst der einzige angegebene Port, bei mehreren eine Warnung.
+  * Auswahlliste: der Wert geht in die Liste und in die kürzere Liste des gewählten Geräts; erlaubt diese den Wert nicht, gilt der Standardwert (Warnung).
+  * Festgelegte Einstellung: der Wert des gewählten Geräts statt des importierten Werts.
+  * Ohne gewähltes Gerät werden Ports nicht übertragen (Warnung).
+* Die Geräteauswahl selbst ist kein Inhalt des Transfers: das Hardware-Modul wird mit `noConfigTransfer="true"` eingebunden und auf dem Zielgerät von Hand gewählt.
+
+Die Meldungen des Imports nennen Quell- und Zielgerät, jeden umgerechneten, zurückgesetzten oder festgelegten Wert (`[INFO]`)
+und jeden Wert, der auf dem gewählten Gerät nicht möglich ist (`[WARN]`). Werte anderer Geräte im String, die nicht die Quelle sind, übergeht der Import ohne Meldung.
 
 
 

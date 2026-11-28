@@ -6,6 +6,11 @@
 * Quality:
   * Add testcase for swap without message-output
   * Add testcase for import without compatibility level parameter
+* Neu: Gerätespezifische Parameter (OGM-HardwareConfig, Objekt `uctHardware`)
+  * Export: Zeile `#hw=0x<HW-ID>` des gewählten Geräts
+  * Import: Port eines anderen Geräts über den Port-Namen, Auswahllisten über die kürzere Liste des gewählten Geräts, festgelegte Einstellungen mit dem Wert des Geräts; Hinweis für jeden angepassten Wert, Warnung für jeden auf dem Gerät nicht möglichen Wert
+  * Ohne `uctHardware` unverändert
+* Quality: Testfälle für gerätespezifische Parameter (`test/ConfigTransfer.hardware.test.js`, Testmodul `HWM`)
 * Dokumentation: Fix Einrückung in Readme 
 * Chore: Replace Deprecated GitHub Actions
 
