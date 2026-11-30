@@ -5,6 +5,7 @@ var uctFormatVer = "cv1";
 var uctFormatVerMultiPreview = "cv1multi"; // TODO remove preview, when finale format is defined and processed
 var uctGenVer = "0.1.0";
 var uctGen = "uct";
+var uctModuleLinePrefix = "!module="; // starts the section of a module carried by the export (configTransferWith)
 var uctAppId = uctVersionInformation[0];
 var uctAppVer = uctVersionInformation[1];
 // var uctAppName = null;
@@ -249,6 +250,14 @@ function uctSpecialLOG_ExportOutputParamsExtension(exportValues) {
  */
 function uctExportModuleChannelToString(device, module, channel, keyFormat, multiLine, includeHidden, includeDefault) {
     var lines = uctExportModuleChannelToStrings(device, module, channel, keyFormat, includeHidden, includeDefault);
+    if (channel == 0) {
+        // base settings carry the modules exported with this one, each in a section "!module=<prefix>:<version>"
+        var withModules = uctModulesWith(module);
+        for (var w = 0; w < withModules.length; w++) {
+            lines.push(uctModuleLinePrefix + withModules[w] + ":" + uctModuleVersionStr(withModules[w]));
+            lines = lines.concat(uctExportModuleChannelToStrings(device, withModules[w], 0, keyFormat, includeHidden, includeDefault));
+        }
+    }
     var hardwareLine = uctHardwareExportLine(device);
     if (hardwareLine) {
         lines.unshift(hardwareLine);
@@ -494,6 +503,11 @@ function uctImportModuleChannelFromString(device, module, channel, exportStr, im
     if (merge) {
         importContent = importContent.slice(1);
     }
+    var sections = uctSplitModuleSections(importContent);
+    importContent = sections.main;
+    if (sections.carried.length > 0 && channel != 0) {
+        throw new Error('Abschnitte weiterer Module ("' + uctModuleLinePrefix + '") nur in Basiseinstellungen (Kanal 0) erlaubt!');
+    }
     var result = {
         'lines':[],
         'messages': 0,
@@ -502,6 +516,14 @@ function uctImportModuleChannelFromString(device, module, channel, exportStr, im
     };
     var newValues = uctPrepareParamValues(module, params, importContent, result, merge, allowMissing);
     uctHardwareAdapt(device, module, channel, params, newValues, importContent, result);
+    // check and prepare every carried section before anything is written
+    var carried = [];
+    for (var s = 0; s < sections.carried.length; s++) {
+        var prepared = uctPrepareCarriedModule(device, sections.carried[s], uctHardwareLines(importContent), merge, allowMissing, checkModuleVersion, result);
+        if (prepared) {
+            carried.push(prepared);
+        }
+    }
 
     /* write new values */
     Log.info("OpenKNX ConfigTransfer: ImportModuleChannelFromString - Write Params ...");
@@ -509,9 +531,16 @@ function uctImportModuleChannelFromString(device, module, channel, exportStr, im
     if (!writeClean) {
         Log.error("OpenKNX ConfigTransfer: ImportModuleChannelFromString - Write Params produced Errors!");
     }
+    var carriedNames = [];
+    for (var c = 0; c < carried.length; c++) {
+        if (!uctWriteParams(device, carried[c].module, 0, carried[c].params, carried[c].newValues, result)) {
+            Log.error("OpenKNX ConfigTransfer: Import of carried module " + carried[c].module + " produced Errors!");
+        }
+        carriedNames.push(carried[c].module);
+    }
 
     Log.info("OpenKNX ConfigTransfer: ImportModuleChannelFromString [DONE]");
-    var msg = module + "/" + channel + " Import ";
+    var msg = module + "/" + channel + (carriedNames.length ? " + " + carriedNames.join(" + ") : "") + " Import ";
     if (result.errors || result.warnings) {
         if (result.errors) {
             msg = msg + "[ >>> FEHLER! <<< ]";
@@ -533,9 +562,114 @@ function uctImportModuleChannelFromString(device, module, channel, exportStr, im
         msg = msg + '\n\nTransfer-String enthält Hinweise:';
     }
     if (result.lines.length) {
-        msg = msg + '\n\n' + result.lines.join('\n');
+        msg = msg + '\n\n' + uctUniqueLines(result.lines).join('\n');
     }
     return msg;
+}
+
+/**
+ * Modules whose base settings the export of `module` carries (producer attribute configTransferWith).
+ * @param {string} module - the module prefix e.g. 'NET'
+ * @returns {string[]} - carried module prefixes, empty without any
+ */
+function uctModulesWith(module) {
+    if (typeof uctModuleWith == "undefined" || !uctModuleWith || !uctModuleWith[module]) {
+        return [];
+    }
+    return uctModuleWith[module];
+}
+
+function uctModuleVersionStr(module) {
+    var moduleVersion = uctChannelParams[module].version;
+    return (moduleVersion != undefined) ? uctHexNumberStr(moduleVersion) : '-';
+}
+
+/**
+ * Split import entries at "!module=<prefix>:<version>" lines.
+ * @param {array} importContent - entries between header and end marker
+ * @returns {object} - { main: entries of the exported module, carried: [{ module, ver, content }] }
+ */
+function uctSplitModuleSections(importContent) {
+    var sections = { "main": [], "carried": [] };
+    var current = sections.main;
+    for (var i = 0; i < importContent.length; i++) {
+        var entry = importContent[i];
+        if (entry.slice(0, uctModuleLinePrefix.length) == uctModuleLinePrefix) {
+            var keyVer = entry.slice(uctModuleLinePrefix.length).split(":");
+            var section = { "module": keyVer[0], "ver": (keyVer.length >= 2) ? keyVer[1] : '-', "content": [] };
+            sections.carried.push(section);
+            current = section.content;
+        } else {
+            current.push(entry);
+        }
+    }
+    return sections;
+}
+
+/* the "#hw=" lines of an import, handed to the sections of carried modules */
+function uctHardwareLines(importContent) {
+    var lines = [];
+    for (var i = 0; i < importContent.length; i++) {
+        if (importContent[i].slice(0, uctHardwareLinePrefix.length) == uctHardwareLinePrefix) {
+            lines.push(importContent[i]);
+        }
+    }
+    return lines;
+}
+
+/* the "[INFO]" lines once: uctHardwareAdapt runs per section and repeats them; all other lines as they are */
+function uctUniqueLines(lines) {
+    var unique = [];
+    for (var i = 0; i < lines.length; i++) {
+        var known = false;
+        for (var j = 0; j < unique.length && lines[i].slice(0, 6) == "[INFO]"; j++) {
+            if (unique[j] == lines[i]) {
+                known = true;
+                break;
+            }
+        }
+        if (!known) {
+            unique.push(lines[i]);
+        }
+    }
+    return unique;
+}
+
+/**
+ * Check the section of a carried module and prepare its values (nothing is written).
+ * @param {object} device - the device object provided by ETS
+ * @param {object} section - { module, ver, content } from uctSplitModuleSections
+ * @param {array} hardwareLines - "#hw=" lines of the import
+ * @param {boolean} merge - keep the values missing in the section
+ * @param {boolean} allowMissing - unknown module or parameter is a warning instead of an error
+ * @param {boolean} checkModuleVersion - a different module version is an error
+ * @param {object} result - (output) collection of output-messages
+ * @returns {object} - { module, params, newValues } to write, or null for a skipped section
+ */
+function uctPrepareCarriedModule(device, section, hardwareLines, merge, allowMissing, checkModuleVersion, result) {
+    var module = section.module;
+    if (!uctChannelParams[module]) {
+        if (!allowMissing) {
+            throw new Error('Modul "' + module + '" ist NICHT Teil dieser ETS-Applikation!');
+        }
+        result.lines.push('[WARN] Modul "' + module + '" ist NICHT Teil dieser ETS-Applikation, Abschnitt ignoriert');
+        result.warnings++;
+        return null;
+    }
+    var moduleVersion = uctChannelParams[module].version;
+    var sectionVerDash = (section.ver == '-');
+    var mismatch = (sectionVerDash || moduleVersion == undefined) ? (sectionVerDash != (moduleVersion == undefined)) : (section.ver != moduleVersion);
+    if (mismatch) {
+        if (checkModuleVersion) {
+            throw new Error('Modul ' + module + ': Version ' + uctVersionToStr(moduleVersion) + ' erwartet, aber ' + uctVersionToStr(section.ver) + ' gefunden!');
+        }
+        result.lines.push('[INFO] Modul ' + module + ': Version ' + uctVersionToStr(section.ver) + ' -> ' + uctVersionToStr(moduleVersion));
+    }
+    var params = uctGetModuleParamsDef(module, 0);
+    var content = hardwareLines.concat(section.content);
+    var newValues = uctPrepareParamValues(module, params, content, result, merge, allowMissing);
+    uctHardwareAdapt(device, module, 0, params, newValues, content, result);
+    return { "module": module, "params": params, "newValues": newValues };
 }
 
 /**
@@ -703,7 +837,16 @@ function uctSwapModuleChannel(device, progress, module, channelA, channelB) {
  * @param {number} channel
  */
 function uctResetModuleChannel(device, module, channel) {
-    uctImportModuleChannelFromString(device, module, channel, uctCreateHeader(module, channel) + '§' + ";OpenKNX", 7);
+    var lines = [uctCreateHeader(module, channel)];
+    if (channel == 0) {
+        // empty sections reset the carried modules to their defaults
+        var withModules = uctModulesWith(module);
+        for (var w = 0; w < withModules.length; w++) {
+            lines.push(uctModuleLinePrefix + withModules[w] + ":" + uctModuleVersionStr(withModules[w]));
+        }
+    }
+    lines.push(";OpenKNX");
+    uctImportModuleChannelFromString(device, module, channel, lines.join('§'), 7);
     return module + "/" + channel+" Reset [OK]";
 }
 
